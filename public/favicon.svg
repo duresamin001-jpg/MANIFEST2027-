@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#190e2e" />
+      <stop offset="55%" stop-color="#120922" />
+      <stop offset="100%" stop-color="#0b0516" />
+    </linearGradient>
+    <linearGradient id="archSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2a1650" />
+      <stop offset="52%" stop-color="#5d2c6d" />
+      <stop offset="100%" stop-color="#b56586" />
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f7e5b4" />
+      <stop offset="50%" stop-color="#d9b468" />
+      <stop offset="100%" stop-color="#a8803a" />
+    </linearGradient>
+    <radialGradient id="starGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff4d2" stop-opacity="0.95" />
+      <stop offset="45%" stop-color="#e5c176" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#e5c176" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- Rounded midnight-purple square with thin gold border -->
+  <rect x="14" y="14" width="484" height="484" rx="108" fill="url(#bgGrad)" stroke="url(#goldGrad)" stroke-width="10" />
+  <rect x="28" y="28" width="456" height="456" rx="94" fill="none" stroke="#f0d99f" stroke-opacity="0.22" stroke-width="2" />
+
+  <!-- Tiny stars outside arch -->
+  <circle cx="82" cy="112" r="4" fill="#f7e5b4" opacity="0.9" />
+  <circle cx="428" cy="108" r="4.5" fill="#f7e5b4" opacity="0.85" />
+  <circle cx="94" cy="378" r="3.5" fill="#e6dce8" opacity="0.8" />
+  <circle cx="418" cy="390" r="4" fill="#f7e5b4" opacity="0.85" />
+  <circle cx="70" cy="240" r="2.5" fill="#e6dce8" opacity="0.65" />
+  <circle cx="442" cy="252" r="2.8" fill="#e6dce8" opacity="0.7" />
+  <path d="M98 174 L101 182 L109 185 L101 188 L98 196 L95 188 L87 185 L95 182 Z" fill="#f7e5b4" opacity="0.85" />
+  <path d="M412 178 L414.5 185 L421.5 187.5 L414.5 190 L412 197 L409.5 190 L402.5 187.5 L409.5 185 Z" fill="#f7e5b4" opacity="0.85" />
+
+  <!-- Tall gold arched window -->
+  <path d="M138 432 L138 206 A118 118 0 0 1 374 206 L374 432 Z" fill="url(#archSky)" stroke="url(#goldGrad)" stroke-width="12" stroke-linejoin="round" />
+  <path d="M152 418 L152 206 A104 104 0 0 1 360 206 L360 418 Z" fill="none" stroke="#f7e5b4" stroke-opacity="0.35" stroke-width="2.5" />
+
+  <!-- Subtle stars inside arch -->
+  <circle cx="192" cy="182" r="2.5" fill="#fff4d2" opacity="0.85" />
+  <circle cx="318" cy="168" r="3" fill="#fff4d2" opacity="0.8" />
+  <circle cx="298" cy="222" r="2" fill="#fff4d2" opacity="0.6" />
+
+  <!-- Glowing gold four-point star -->
+  <circle cx="256" cy="186" r="54" fill="url(#starGlow)" />
+  <path d="M256 142 L265 177 L300 186 L265 195 L256 230 L247 195 L212 186 L247 177 Z" fill="url(#goldGrad)" />
+  <circle cx="256" cy="186" r="7" fill="#fff8e3" />
+
+  <!-- Large gold "27" -->
+  <text x="256" y="368" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="146" letter-spacing="-4" fill="url(#goldGrad)">27</text>
+</svg>
