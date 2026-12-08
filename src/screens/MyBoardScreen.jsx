@@ -9,6 +9,9 @@ export function MyBoardScreen({
   board,
   friendsList,
   justAddedId,
+  selectedId,
+  onSelectId,
+  saveState,
   onStickItem,
   onUpdateItem,
   onSaveEdit,
@@ -65,6 +68,19 @@ export function MyBoardScreen({
             </h1>
             {onRenameBoard && (
               <BoardNameEditor currentName={board.name} onSaveName={onRenameBoard} />
+            )}
+            {saveState && saveState.status !== 'idle' && (
+              <span
+                role="status"
+                className={`save-pill is-${saveState.status}`}
+              >
+                {saveState.status === 'saving' && 'Saving...'}
+                {saveState.status === 'saved' && '✓ Saved'}
+                {saveState.status === 'retrying' &&
+                  (saveState.errorMessage || 'Offline · retrying...')}
+                {saveState.status === 'error' &&
+                  (saveState.errorMessage || 'Could not save')}
+              </span>
             )}
           </div>
           <p style={{ margin: '0.2rem 0 0', fontSize: '0.86rem', color: 'var(--text-muted)' }}>
@@ -186,6 +202,8 @@ export function MyBoardScreen({
             items={board.items || []}
             editable
             justAddedId={justAddedId}
+            selectedId={selectedId}
+            onSelectId={onSelectId}
             onUpdateItem={onUpdateItem}
             onEditItem={(item) => {
               setEditingItem(item);

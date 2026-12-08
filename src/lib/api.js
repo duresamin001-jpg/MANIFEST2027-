@@ -63,19 +63,19 @@ export const api = {
   deleteBoard: (boardId, viewerId) =>
     apiRequest(`/boards/${encodeURIComponent(boardId)}`, { method: 'DELETE', viewerId }),
   addItem: (boardId, payload, viewerId) =>
-    apiRequest(`/boards/${encodeURIComponent(boardId)}/items`, {
+    apiRequest(`/boards/${encodeURIComponent(boardId)}/items?compact=1`, {
       method: 'POST',
       body: payload,
       viewerId,
     }),
   updateItem: (boardId, itemId, patch, viewerId) =>
     apiRequest(
-      `/boards/${encodeURIComponent(boardId)}/items/${encodeURIComponent(itemId)}`,
+      `/boards/${encodeURIComponent(boardId)}/items/${encodeURIComponent(itemId)}?compact=1`,
       { method: 'PATCH', body: patch, viewerId }
     ),
   deleteItem: (boardId, itemId, viewerId) =>
     apiRequest(
-      `/boards/${encodeURIComponent(boardId)}/items/${encodeURIComponent(itemId)}`,
+      `/boards/${encodeURIComponent(boardId)}/items/${encodeURIComponent(itemId)}?compact=1`,
       { method: 'DELETE', viewerId }
     ),
   reactToItem: (itemId, action) =>
@@ -120,40 +120,43 @@ async function hasImageMagicSignature(file) {
   return false;
 }
 
-// Resize and compress uploaded images client-side so free storage never runs out
-export async function compressImageFile(file, maxDimension = 880, quality = 0.78) {
+// Resize and compress uploaded images client-side (~max 1400px wide, ~290KB max) using fast object URL decoding
+export async function compressImageFile(file, maxDimension = 1400, quality = 0.78) {
   const validSig = await hasImageMagicSignature(file);
   if (!validSig) {
     throw new Error('Please choose a real JPG, PNG, or WebP photo file.');
   }
 
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Could not read that photo.'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Please choose a valid photo file.'));
-      img.onload = () => {
-        const scale = Math.min(1, maxDimension / Math.max(img.width, img.height));
-        const w = Math.max(1, Math.round(img.width * scale));
-        const h = Math.max(1, Math.round(img.height * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
+  const blobUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Please choose a valid photo file.'));
+      el.src = blobUrl;
+    });
 
-        let dataUrl = canvas.toDataURL('image/webp', quality);
-        if (!dataUrl.startsWith('data:image/webp') || dataUrl.length > 360000) {
-          dataUrl = canvas.toDataURL('image/jpeg', 0.72);
-        }
-        if (dataUrl.length > 380000) {
-          dataUrl = canvas.toDataURL('image/jpeg', 0.55);
-        }
-        resolve(dataUrl);
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
+    const scale = Math.min(1, maxDimension / Math.max(img.width, img.height));
+    const w = Math.max(1, Math.round(img.width * scale));
+    const h = Math.max(1, Math.round(img.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, w, h);
+
+    let dataUrl = canvas.toDataURL('image/webp', quality);
+    if (!dataUrl.startsWith('data:image/webp') || dataUrl.length > 310000) {
+      dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+    }
+    if (dataUrl.length > 320000) {
+      dataUrl = canvas.toDataURL('image/jpeg', 0.56);
+    }
+    if (dataUrl.length > 360000) {
+      dataUrl = canvas.toDataURL('image/jpeg', 0.42);
+    }
+    return dataUrl;
+  } finally {
+    URL.revokeObjectURL(blobUrl);
+  }
 }

@@ -470,10 +470,6 @@ export function ItemComposer({
       if (isEditing && onSaveEdit) {
         await onSaveEdit(editingItem.id, { ...payload, markEdited: true });
       } else {
-        if (mode === 'message' && twVisible) {
-          setEjecting(true);
-          await new Promise((r) => setTimeout(r, 480));
-        }
         await onStickItem(payload);
       }
     } catch (err) {

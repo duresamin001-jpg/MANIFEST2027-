@@ -541,9 +541,11 @@ export function Pinboard({
             type="button"
             className="mini-btn"
             onClick={() =>
-              onUpdateItem?.(selectedItem.id, {
-                rotation: Math.max(-22, (selectedItem.rotation || 0) - 4),
-              })
+              onUpdateItem?.(
+                selectedItem.id,
+                { rotation: Math.max(-22, (selectedItem.rotation || 0) - 4) },
+                { debounceMs: 900 }
+              )
             }
           >
             <RotateCcw size={13} /> Tilt left
@@ -552,9 +554,11 @@ export function Pinboard({
             type="button"
             className="mini-btn"
             onClick={() =>
-              onUpdateItem?.(selectedItem.id, {
-                rotation: Math.min(22, (selectedItem.rotation || 0) + 4),
-              })
+              onUpdateItem?.(
+                selectedItem.id,
+                { rotation: Math.min(22, (selectedItem.rotation || 0) + 4) },
+                { debounceMs: 900 }
+              )
             }
           >
             <RotateCw size={13} /> Tilt right
@@ -563,9 +567,11 @@ export function Pinboard({
             type="button"
             className="mini-btn"
             onClick={() =>
-              onUpdateItem?.(selectedItem.id, {
-                scale: Math.max(0.75, Math.round(((selectedItem.scale || 1) - 0.1) * 10) / 10),
-              })
+              onUpdateItem?.(
+                selectedItem.id,
+                { scale: Math.max(0.75, Math.round(((selectedItem.scale || 1) - 0.1) * 10) / 10) },
+                { debounceMs: 900 }
+              )
             }
           >
             <Minimize2 size={13} /> Smaller
@@ -574,9 +580,11 @@ export function Pinboard({
             type="button"
             className="mini-btn"
             onClick={() =>
-              onUpdateItem?.(selectedItem.id, {
-                scale: Math.min(1.4, Math.round(((selectedItem.scale || 1) + 0.1) * 10) / 10),
-              })
+              onUpdateItem?.(
+                selectedItem.id,
+                { scale: Math.min(1.4, Math.round(((selectedItem.scale || 1) + 0.1) * 10) / 10) },
+                { debounceMs: 900 }
+              )
             }
           >
             <Maximize2 size={13} /> Larger

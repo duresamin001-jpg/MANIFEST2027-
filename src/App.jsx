@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { APP_CONFIG } from './config';
 import { api, clearSession, getSavedSession, saveSession } from './lib/api';
+import { createSaveQueue } from './lib/saveQueue';
 import { soundEngine } from './lib/sound';
 import { CosmicBackdrop } from './components/CosmicBackdrop';
 import { Header } from './components/Header';
@@ -22,11 +23,50 @@ export function App() {
   });
   const [myBoard, setMyBoard] = useState(null);
   const [justAddedId, setJustAddedId] = useState(null);
+  const [selectedItemId, setSelectedItemId] = useState(null);
   const [musicPlaying, setMusicPlaying] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [bannerError, setBannerError] = useState('');
   const [postedCelebration, setPostedCelebration] = useState(null);
   const [tiltAsked, setTiltAsked] = useState(false);
+  const [saveState, setSaveState] = useState({ status: 'idle', errorMessage: '', pendingCount: 0 });
+  const myBoardIdRef = useRef(null);
+  myBoardIdRef.current = myBoard?.id || null;
+
+  const saveQueueRef = useRef(null);
+  if (!saveQueueRef.current) {
+    saveQueueRef.current = createSaveQueue({
+      onItemIdResolved: (tempId, serverItem) => {
+        setMyBoard((prev) =>
+          prev
+            ? {
+                ...prev,
+                items: prev.items.map((it) =>
+                  it.id === tempId
+                    ? { ...it, id: serverItem.id, dateStamp: serverItem.dateStamp || it.dateStamp }
+                    : it
+                ),
+              }
+            : prev
+        );
+        setJustAddedId((cur) => (cur === tempId ? serverItem.id : cur));
+        setSelectedItemId((cur) => (cur === tempId ? serverItem.id : cur));
+      },
+      onServerError: (msg, job) => {
+        setBannerError(msg);
+        if (job?.type === 'add' && myBoardIdRef.current) {
+          setMyBoard((prev) =>
+            prev
+              ? { ...prev, items: prev.items.filter((it) => it.id !== job.tempId) }
+              : prev
+          );
+        }
+      },
+      onSyncStateChange: (next) => setSaveState(next),
+    });
+  }
+
+  useEffect(() => () => saveQueueRef.current?.destroy(), []);
 
   const loadSummary = useCallback(async () => {
     try {
@@ -77,20 +117,82 @@ export function App() {
     setScreen('my-board');
   };
 
-  const handleStickItem = async (payload) => {
-    if (!myBoard) return;
-    const res = await api.addItem(myBoard.id, payload, myBoard.id);
-    setMyBoard(res.board);
-    if (res.item?.id) {
-      setJustAddedId(res.item.id);
-      window.setTimeout(() => setJustAddedId(null), 1100);
-    }
-    loadSummary();
+  const formatLocalStamp = () => {
+    const d = new Date();
+    const day = String(d.getDate()).padStart(2, '0');
+    const mon = d.toLocaleString('en-US', { month: 'short' }).toUpperCase();
+    const yr = String(d.getFullYear()).slice(-2);
+    return `${day} ${mon} ${yr}`;
   };
 
-  const handleUpdateItem = async (itemId, patch) => {
+  const handleStickItem = async (payload) => {
     if (!myBoard) return;
-    // Optimistic update for responsive dragging
+    const ownItems = (myBoard.items || []).filter((i) => !i.isSharedCopy);
+    if (ownItems.length >= APP_CONFIG.maxItemsPerBoard) {
+      throw new Error(`This board already has ${APP_CONFIG.maxItemsPerBoard} items so the shared wall stays fast.`);
+    }
+    if (payload.kind === 'voice' && ownItems.filter((i) => i.kind === 'voice').length >= 3) {
+      throw new Error('You can add up to 3 voice notes on your board so everything stays fast.');
+    }
+
+    setBannerError('');
+    const boardId = myBoard.id;
+    const idx = ownItems.length;
+    const col = idx % 3;
+    const row = Math.floor(idx / 3) % 3;
+    const maxZ = (myBoard.items || []).reduce((m, i) => Math.max(m, i.zIndex || 1), 1);
+    const tempId = `tmp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const x = 6 + col * 28 + (idx % 2) * 4;
+    const y = 6 + row * 27 + (idx % 3) * 3;
+    const rotation = ((idx % 7) - 3) * 2.2;
+    const pinStyle = payload.kind === 'photo' ? (idx % 2 === 0 ? 'clip' : 'pin') : 'tape';
+
+    const optimisticItem = {
+      id: tempId,
+      kind: payload.kind || 'message',
+      specialType: payload.specialType || null,
+      noteShape: payload.noteShape || 'classic',
+      duaFor: payload.duaFor || null,
+      text: payload.kind === 'voice' ? (payload.title || 'Voice Note') : payload.text || '',
+      title: payload.title || null,
+      caption: payload.caption || '',
+      imageUrl: payload.imageUrl || null,
+      audioData: payload.audioData || null,
+      durationSec: payload.durationSec || 0,
+      credit: payload.credit || null,
+      revival: payload.revival || null,
+      taggedFriends: payload.taggedFriends || [],
+      hidden: Boolean(payload.hidden),
+      x,
+      y,
+      rotation,
+      scale: 1,
+      pinStyle,
+      zIndex: maxZ + 1,
+      dateStamp: formatLocalStamp(),
+      cheers: 0,
+      notes: [],
+      ownerId: boardId,
+      ownerName: myBoard.name,
+      isSharedCopy: false,
+    };
+
+    // Show immediately on the board (<50ms) and save in the background
+    setMyBoard((prev) =>
+      prev ? { ...prev, items: [...(prev.items || []), optimisticItem] } : prev
+    );
+    setJustAddedId(tempId);
+    window.setTimeout(() => setJustAddedId((cur) => (cur === tempId ? null : cur)), 1100);
+
+    const serverPayload = { ...payload, x, y, rotation, scale: 1, pinStyle };
+    saveQueueRef.current.enqueueAdd(tempId, serverPayload, () =>
+      api.addItem(boardId, serverPayload, boardId)
+    );
+  };
+
+  const handleUpdateItem = (itemId, patch, options = {}) => {
+    if (!myBoard) return;
+    const boardId = myBoard.id;
     setMyBoard((prev) =>
       prev
         ? {
@@ -99,34 +201,60 @@ export function App() {
           }
         : prev
     );
-    try {
-      const res = await api.updateItem(myBoard.id, itemId, patch, myBoard.id);
-      setMyBoard(res.board);
-      loadSummary();
-    } catch (err) {
-      setBannerError(err.message || 'Could not save position.');
-      refreshMyBoard(myBoard.id);
-    }
+    saveQueueRef.current.enqueuePatch(
+      itemId,
+      patch,
+      (resolvedId, mergedPatch) => api.updateItem(boardId, resolvedId, mergedPatch, boardId),
+      options
+    );
   };
 
   const handleSaveEdit = async (itemId, payload) => {
     if (!myBoard) return;
-    const res = await api.updateItem(myBoard.id, itemId, payload, myBoard.id);
-    setMyBoard(res.board);
+    setBannerError('');
+    const boardId = myBoard.id;
+    const editedAt = new Date().toISOString();
+    setMyBoard((prev) =>
+      prev
+        ? {
+            ...prev,
+            items: prev.items.map((it) =>
+              it.id === itemId
+                ? {
+                    ...it,
+                    ...payload,
+                    text:
+                      payload.kind === 'voice'
+                        ? payload.title || 'Voice Note'
+                        : payload.text !== undefined
+                          ? payload.text
+                          : it.text,
+                    edited: true,
+                    editedAt,
+                  }
+                : it
+            ),
+          }
+        : prev
+    );
     setJustAddedId(itemId);
-    window.setTimeout(() => setJustAddedId(null), 1100);
-    loadSummary();
+    window.setTimeout(() => setJustAddedId((cur) => (cur === itemId ? null : cur)), 1100);
+
+    saveQueueRef.current.enqueueEdit(itemId, payload, (resolvedId, p) =>
+      api.updateItem(boardId, resolvedId, p, boardId)
+    );
   };
 
-  const handleDeleteItem = async (itemId) => {
+  const handleDeleteItem = (itemId) => {
     if (!myBoard) return;
-    try {
-      const res = await api.deleteItem(myBoard.id, itemId, myBoard.id);
-      setMyBoard(res.board);
-      loadSummary();
-    } catch (err) {
-      setBannerError(err.message || 'Could not remove item.');
-    }
+    const boardId = myBoard.id;
+    setBannerError('');
+    setMyBoard((prev) =>
+      prev ? { ...prev, items: prev.items.filter((it) => it.id !== itemId) } : prev
+    );
+    saveQueueRef.current.enqueueDelete(itemId, (resolvedId) =>
+      api.deleteItem(boardId, resolvedId, boardId)
+    );
   };
 
   const handleDeleteBoard = async () => {
@@ -163,6 +291,7 @@ export function App() {
 
   const handlePostToWall = async () => {
     if (!myBoard) return;
+    await saveQueueRef.current.flushDebouncedAndWait(4500);
     await loadSummary();
     if ((myBoard.items || []).some((it) => !it.hidden)) {
       triggerPostCelebration(myBoard);
@@ -198,8 +327,11 @@ export function App() {
       <div className="app-shell">
         <Header
         currentScreen={screen}
-        onNavigate={(next) => {
+        onNavigate={async (next) => {
           setBannerError('');
+          if (next === 'friends' || next === 'deadline') {
+            await saveQueueRef.current.flushDebouncedAndWait(3500);
+          }
           setScreen(next);
           if (next === 'friends') loadSummary();
         }}
@@ -242,6 +374,9 @@ export function App() {
             board={myBoard}
             friendsList={boardsSummary.boards}
             justAddedId={justAddedId}
+            selectedId={selectedItemId}
+            onSelectId={setSelectedItemId}
+            saveState={saveState}
             onStickItem={handleStickItem}
             onUpdateItem={handleUpdateItem}
             onSaveEdit={handleSaveEdit}

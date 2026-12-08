@@ -58,11 +58,13 @@ export async function handleApiRequest({
     }
   }
 
+  const compact = query.compact === '1' || headers['x-compact'] === '1';
+
   // POST /api/boards/:id/items
   const itemsMatch = path.match(/^\/boards\/([^/]+)\/items$/);
   if (method === 'POST' && itemsMatch) {
     const boardId = decodeURIComponent(itemsMatch[1]);
-    const res = addItemToBoard(db, boardId, body);
+    const res = addItemToBoard(db, boardId, body, { compact });
     if (res.changed) await saveDb(db);
     return { status: res.status, body: res.body };
   }
@@ -73,12 +75,12 @@ export async function handleApiRequest({
     const boardId = decodeURIComponent(itemMatch[1]);
     const itemId = decodeURIComponent(itemMatch[2]);
     if (method === 'PATCH') {
-      const res = updateItemOnBoard(db, boardId, itemId, body, actorBoardId || boardId);
+      const res = updateItemOnBoard(db, boardId, itemId, body, actorBoardId || boardId, { compact });
       if (res.changed) await saveDb(db);
       return { status: res.status, body: res.body };
     }
     if (method === 'DELETE') {
-      const res = deleteItemFromBoard(db, boardId, itemId, actorBoardId);
+      const res = deleteItemFromBoard(db, boardId, itemId, actorBoardId, { compact });
       if (res.changed) await saveDb(db);
       return { status: res.status, body: res.body };
     }

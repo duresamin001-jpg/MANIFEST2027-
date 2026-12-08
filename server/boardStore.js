@@ -355,7 +355,7 @@ function resolveDefaultShape(kind, specialType) {
   return 'classic';
 }
 
-export function addItemToBoard(db, boardId, payload) {
+export function addItemToBoard(db, boardId, payload, { compact = false } = {}) {
   const board = db.boards.find((b) => b.id === boardId);
   if (!board) {
     return { status: 404, body: { error: 'Board not found.' } };
@@ -525,17 +525,17 @@ export function addItemToBoard(db, boardId, payload) {
   };
 
   board.items.push(item);
+  const sanitized = sanitizeItemForPublic(item, board, board.id);
   return {
     status: 201,
     changed: true,
-    body: {
-      item: sanitizeItemForPublic(item, board, board.id),
-      board: buildBoardView(db, board.id, board.id),
-    },
+    body: compact
+      ? { item: sanitized }
+      : { item: sanitized, board: buildBoardView(db, board.id, board.id) },
   };
 }
 
-export function updateItemOnBoard(db, boardId, itemId, patch, actorBoardId) {
+export function updateItemOnBoard(db, boardId, itemId, patch, actorBoardId, { compact = false } = {}) {
   // Find item either on `boardId` or as a tagged item from another board
   const ownBoard = db.boards.find((b) => b.id === boardId);
   if (!ownBoard) return { status: 404, body: { error: 'Board not found.' } };
@@ -672,17 +672,17 @@ export function updateItemOnBoard(db, boardId, itemId, patch, actorBoardId) {
     item.sharedPlacements[boardId] = cur;
   }
 
+  const sanitized = sanitizeItemForPublic(item, ownerBoard, boardId);
   return {
     status: 200,
     changed: true,
-    body: {
-      item: sanitizeItemForPublic(item, ownerBoard, boardId),
-      board: buildBoardView(db, boardId, actorBoardId),
-    },
+    body: compact
+      ? { item: sanitized }
+      : { item: sanitized, board: buildBoardView(db, boardId, actorBoardId) },
   };
 }
 
-export function deleteItemFromBoard(db, boardId, itemId, actorBoardId) {
+export function deleteItemFromBoard(db, boardId, itemId, actorBoardId, { compact = false } = {}) {
   const board = db.boards.find((b) => b.id === boardId);
   if (!board) return { status: 404, body: { error: 'Board not found.' } };
   if (!actorBoardId || actorBoardId !== boardId) {
@@ -694,7 +694,9 @@ export function deleteItemFromBoard(db, boardId, itemId, actorBoardId) {
   return {
     status: 200,
     changed: true,
-    body: { board: buildBoardView(db, board.id, board.id) },
+    body: compact
+      ? { deletedId: itemId }
+      : { deletedId: itemId, board: buildBoardView(db, board.id, board.id) },
   };
 }
 
